@@ -11,6 +11,11 @@
 // it:
 //
 //	go test -run TestReference -update
+//
+// A guide shows examples as recipes, with prose between them: CheckRecipes
+// keeps each recipe's code and output in step with its example, and
+// CheckCalled fails if an exported function or method isn't called in any
+// recipe, so a guide can show every one in use.
 package docref
 
 import (
@@ -327,5 +332,155 @@ func packageArg(t *testing.T) string {
 		if filepath.Dir(root) == root {
 			return "."
 		}
+	}
+}
+
+// A recipe is an example shown in a guide: a Markdown file whose prose
+// runs between the examples, rather than a section the examples generate.
+// The marker <!-- recipe: ExampleTo_pay --> before a ```go block says the
+// block is that example's body, and the ``` block after it, if the
+// example has output, is its output; <!-- recipe output: ExampleTo_pay -->
+// before a ``` block shows only the output, as a guide does when it
+// shows where it's going before how.
+var (
+	recipeCode   = regexp.MustCompile("(?s)<!-- recipe: (\\w+) -->\n(```go\n.*?```\n(?:\n```\n.*?```\n)?)")
+	recipeOutput = regexp.MustCompile("(?s)<!-- recipe output: (\\w+) -->\n(```\n.*?```\n)")
+)
+
+// CheckRecipes fails t if a recipe in the Markdown file at path isn't
+// what its example in files says, or rewrites it if the test was run with
+// -update; and if an example in files isn't shown in it, or a marker names
+// no example.
+func CheckRecipes(t *testing.T, path string, files ...string) {
+	t.Helper()
+	shown := map[string]string{}
+	for _, file := range files {
+		exs, fset, src := examples(t, file)
+		for _, ex := range exs {
+			shown[exampleFunc(ex)] = recipeBlock(body(fset, src, ex), ex)
+		}
+	}
+	text, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, problems := recipes(string(text), shown)
+	for _, p := range problems {
+		t.Errorf("%s: %s", path, p)
+	}
+	if updated == string(text) {
+		return
+	}
+	if !*update {
+		t.Fatalf("%s's recipes are out of date with their examples; run: go test %s -run %s -update",
+			path, packageArg(t), t.Name())
+	}
+	if err := os.WriteFile(path, []byte(updated), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// recipes is doc with each recipe's blocks as shown says, and the problems
+// found: a marker naming no example, or an example no marker names.
+func recipes(doc string, shown map[string]string) (string, []string) {
+	var problems []string
+	used := map[string]bool{}
+	replace := func(re *regexp.Regexp, block func(string) string) {
+		doc = re.ReplaceAllStringFunc(doc, func(found string) string {
+			m := re.FindStringSubmatch(found)
+			want, ok := shown[m[1]]
+			if !ok {
+				problems = append(problems, fmt.Sprintf("a recipe marker names %s, which isn't an example", m[1]))
+				return found
+			}
+			used[m[1]] = true
+			return strings.TrimSuffix(found, m[2]) + block(want)
+		})
+	}
+	replace(recipeCode, func(want string) string { return want })
+	replace(recipeOutput, func(want string) string {
+		_, out, ok := strings.Cut(want, "```\n\n")
+		if !ok {
+			return "```\n```\n"
+		}
+		return out
+	})
+	var unused []string
+	for name := range shown {
+		if !used[name] {
+			unused = append(unused, name)
+		}
+	}
+	slices.Sort(unused)
+	for _, name := range unused {
+		problems = append(problems, fmt.Sprintf("%s isn't shown: add <!-- recipe: %s --> before a ```go block", name, name))
+	}
+	return doc, problems
+}
+
+// recipeBlock is an example's body as a ```go block, then its output, if
+// it has any, as a ``` block.
+func recipeBlock(code string, ex *doc.Example) string {
+	block := "```go\n" + code + "```\n"
+	if out := strings.TrimSpace(ex.Output); out != "" {
+		block += "\n```\n" + out + "\n```\n"
+	}
+	return block
+}
+
+// exampleFunc is the name of an example's function, such as ExampleTo_pay.
+func exampleFunc(ex *doc.Example) string {
+	name := "Example" + ex.Name
+	if ex.Suffix != "" {
+		name += "_" + ex.Suffix
+	}
+	return name
+}
+
+// CheckCalled fails t for every exported function and method of the
+// package that no example in files calls, unless it's in notYet; and for
+// every name in notYet that one does call, or that isn't in the API, so
+// that the list only shrinks. Names are spelled as in examples
+// ("Grammar_FindAll"). A method is counted as called wherever an example
+// calls a method of its name, on whatever: the check reads the examples'
+// source, without their types.
+func CheckCalled(t *testing.T, notYet []string, files ...string) {
+	t.Helper()
+	apiNames := api(t)
+	called := map[string]bool{}
+	for _, file := range files {
+		exs, _, _ := examples(t, file)
+		for _, ex := range exs {
+			ast.Inspect(ex.Code, func(n ast.Node) bool {
+				if sel, ok := n.(*ast.SelectorExpr); ok {
+					for name := range apiNames {
+						if name == sel.Sel.Name || strings.HasSuffix(name, "_"+sel.Sel.Name) {
+							called[name] = true
+						}
+					}
+				}
+				return true
+			})
+		}
+	}
+	waiting := map[string]bool{}
+	for _, name := range notYet {
+		waiting[name] = true
+		switch _, ok := apiNames[name]; {
+		case !ok:
+			t.Errorf("%s is listed as not yet called, but isn't in the API", name)
+		case called[name]:
+			t.Errorf("%s is called in %s now: take it off the list", strings.Replace(name, "_", ".", 1), strings.Join(files, ", "))
+		}
+	}
+	var missing []string
+	for name := range apiNames {
+		if !called[name] && !waiting[name] {
+			missing = append(missing, name)
+		}
+	}
+	slices.Sort(missing)
+	for _, name := range missing {
+		t.Errorf("%s isn't called in any example in %s", strings.Replace(name, "_", ".", 1), strings.Join(files, ", "))
 	}
 }
