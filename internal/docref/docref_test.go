@@ -1,8 +1,10 @@
 package docref
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -33,7 +35,7 @@ func TestRecipes(t *testing.T) {
 	want := "Intro.\n\n<!-- recipe output: ExampleA -->\n```\nout\n```\n\n" +
 		"<!-- recipe: ExampleA -->\n```go\na()\n```\n\n```\nout\n```\n\nThen.\n\n" +
 		"<!-- recipe: ExampleB_x -->\n```go\nb()\n```\n"
-	got, problems := recipes(doc, shown)
+	got, problems := recipes(doc, shown, nil)
 	if got != want {
 		t.Errorf("recipes:\n%s\nwant:\n%s", got, want)
 	}
@@ -41,9 +43,27 @@ func TestRecipes(t *testing.T) {
 		t.Errorf("problems: %q", problems)
 	}
 
-	_, problems = recipes("<!-- recipe: ExampleC -->\n```go\nc()\n```\n", shown)
+	_, problems = recipes("<!-- recipe: ExampleC -->\n```go\nc()\n```\n", shown, nil)
 	if len(problems) != 3 { // ExampleC isn't an example; A and B aren't shown
 		t.Errorf("problems: %q", problems)
+	}
+
+	// A declaration may be shown, but needn't be.
+	decls := map[string]string{"text": "```go\nconst text = \"hi\"\n```\n", "unshown": "```go\nvar unshown int\n```\n"}
+	doc = "<!-- recipe: text -->\n```go\nold\n```\n\n<!-- recipe: ExampleA -->\n```go\na()\n```\n\n```\nout\n```\n\n" +
+		"<!-- recipe: ExampleB_x -->\n```go\nb()\n```\n"
+	got, problems = recipes(doc, shown, decls)
+	if !strings.HasPrefix(got, "<!-- recipe: text -->\n```go\nconst text = \"hi\"\n```\n") || len(problems) != 0 {
+		t.Errorf("recipes with a declaration:\n%s\nproblems: %q", got, problems)
+	}
+}
+
+func TestDeclarations(t *testing.T) {
+	src := []byte("package p_test\n\n// text is shared.\nconst text = `\nhi`\n\nvar a, b = 1, 2\n\nconst (\n\tx = 1\n\ty = 2\n)\n\nfunc f() {}\n")
+	got := declarations(t, "p_test.go", src)
+	want := map[string]string{"text": "const text = `\nhi`\n", "a": "var a, b = 1, 2\n", "b": "var a, b = 1, 2\n"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("declarations: %q, want %q", got, want)
 	}
 }
 
@@ -67,5 +87,20 @@ func TestWholeFile(t *testing.T) {
 	exs, _, text = examples(t, file)
 	if got := wholeFile(t, file, text, exs); got != "" {
 		t.Errorf("wholeFile of a lone example: %q, want \"\"", got)
+	}
+}
+
+func TestCallsErrorTypes(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "example_test.go")
+	src := "package p_test\n\nimport (\n\t\"errors\"\n\t\"io/fs\"\n\t\"strings\"\n)\n\nfunc Example() {\n\tvar pe *fs.PathError\n\t_ = errors.As(nil, &pe)\n\t_ = strings.Builder{}\n}\n"
+	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := calls(t, []string{file})
+	if !got["fs.PathError_Error"] || !got["errors.As"] {
+		t.Errorf("calls: %v, want fs.PathError_Error and errors.As", got)
+	}
+	if got["strings.Builder_String"] {
+		t.Errorf("calls counts strings.Builder's String, which isn't an error's Error: %v", got)
 	}
 }

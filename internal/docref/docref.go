@@ -346,7 +346,9 @@ func packageArg(t *testing.T) string {
 // block is that example's body, and the ``` block after it, if the
 // example has output, is its output; <!-- recipe output: ExampleTo_pay -->
 // before a ``` block shows only the output, as a guide does when it
-// shows where it's going before how.
+// shows where it's going before how. The marker may also name a constant
+// or variable declared in files, such as one several examples share, to
+// show its declaration; a declaration needn't be shown.
 var (
 	recipeCode   = regexp.MustCompile("(?s)<!-- recipe: (\\w+) -->\n(```go\n.*?```\n(?:\n```\n.*?```\n)?)")
 	recipeOutput = regexp.MustCompile("(?s)<!-- recipe output: (\\w+) -->\n(```\n.*?```\n)")
@@ -358,9 +360,12 @@ var (
 // no example.
 func CheckRecipes(t *testing.T, path string, files ...string) {
 	t.Helper()
-	shown := map[string]string{}
+	shown, decls := map[string]string{}, map[string]string{}
 	for _, file := range files {
 		exs, fset, src := examples(t, file)
+		for name, code := range declarations(t, file, src) {
+			decls[name] = "```go\n" + code + "```\n"
+		}
 		whole := wholeFile(t, file, src, exs)
 		for _, ex := range exs {
 			code := whole
@@ -374,7 +379,7 @@ func CheckRecipes(t *testing.T, path string, files ...string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	updated, problems := recipes(string(text), shown)
+	updated, problems := recipes(string(text), shown, decls)
 	for _, p := range problems {
 		t.Errorf("%s: %s", path, p)
 	}
@@ -432,6 +437,28 @@ func wholeFile(t *testing.T, file string, src []byte, exs []*doc.Example) string
 	return strings.TrimSpace(text) + "\n"
 }
 
+// declarations is the source of each constant and variable declared on
+// its own at the top of file, by name, without its doc comment.
+func declarations(t *testing.T, file string, src []byte) map[string]string {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, file, src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, d := range f.Decls {
+		g, ok := d.(*ast.GenDecl)
+		if !ok || (g.Tok != token.CONST && g.Tok != token.VAR) || len(g.Specs) != 1 {
+			continue
+		}
+		for _, name := range g.Specs[0].(*ast.ValueSpec).Names {
+			out[name.Name] = string(src[fset.Position(g.Pos()).Offset:fset.Position(g.End()).Offset]) + "\n"
+		}
+	}
+	return out
+}
+
 // declDoc is a declaration's doc comment, if it has one.
 func declDoc(d ast.Decl) *ast.CommentGroup {
 	switch d := d.(type) {
@@ -443,9 +470,10 @@ func declDoc(d ast.Decl) *ast.CommentGroup {
 	return nil
 }
 
-// recipes is doc with each recipe's blocks as shown says, and the problems
-// found: a marker naming no example, or an example no marker names.
-func recipes(doc string, shown map[string]string) (string, []string) {
+// recipes is doc with each recipe's blocks as shown and decls say, and
+// the problems found: a marker naming no example or declaration, or an
+// example no marker names.
+func recipes(doc string, shown, decls map[string]string) (string, []string) {
 	var problems []string
 	used := map[string]bool{}
 	replace := func(re *regexp.Regexp, block func(string) string) {
@@ -453,7 +481,10 @@ func recipes(doc string, shown map[string]string) (string, []string) {
 			m := re.FindStringSubmatch(found)
 			want, ok := shown[m[1]]
 			if !ok {
-				problems = append(problems, fmt.Sprintf("a recipe marker names %s, which isn't an example", m[1]))
+				want, ok = decls[m[1]]
+			}
+			if !ok {
+				problems = append(problems, fmt.Sprintf("a recipe marker names %s, which isn't an example or a declaration", m[1]))
 				return found
 			}
 			used[m[1]] = true
@@ -540,7 +571,9 @@ func CheckCalled(t *testing.T, notYet []string, files ...string) {
 }
 
 // calls is the functions and methods the examples in files call, as
-// "pkg.Func" or "pkg.Type_Method", found by type-checking the files.
+// "pkg.Func" or "pkg.Type_Method", found by type-checking the files. An
+// error type the examples name has its Error method counted as called,
+// as printing the error calls it through the error interface.
 // Errors from other test files the examples don't see are ignored: an
 // example that uses one is still checked as far as it can be.
 func calls(t *testing.T, files []string) map[string]bool {
@@ -562,6 +595,12 @@ func calls(t *testing.T, files []string) map[string]bool {
 		ast.Inspect(f, func(n ast.Node) bool {
 			sel, ok := n.(*ast.SelectorExpr)
 			if !ok {
+				return true
+			}
+			if tn, ok := info.Uses[sel.Sel].(*types.TypeName); ok && tn.Pkg() != nil {
+				if m, _, _ := types.LookupFieldOrMethod(types.NewPointer(tn.Type()), true, tn.Pkg(), "Error"); m != nil {
+					out[tn.Pkg().Name()+"."+tn.Name()+"_Error"] = true
+				}
 				return true
 			}
 			fn, ok := info.Uses[sel.Sel].(*types.Func)
