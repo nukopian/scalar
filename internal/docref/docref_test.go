@@ -1,6 +1,10 @@
 package docref
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestEscapeProse(t *testing.T) {
 	for in, want := range map[string]string{
@@ -40,5 +44,28 @@ func TestRecipes(t *testing.T) {
 	_, problems = recipes("<!-- recipe: ExampleC -->\n```go\nc()\n```\n", shown)
 	if len(problems) != 3 { // ExampleC isn't an example; A and B aren't shown
 		t.Errorf("problems: %q", problems)
+	}
+}
+
+func TestWholeFile(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "example_whole_test.go")
+	src := "package p_test\n\nimport \"fmt\"\n\n// T says hello.\ntype T struct{}\n\nfunc (T) Hello() { fmt.Println(\"hello\") }\n\nfunc ExampleT_Hello() {\n\tT{}.Hello()\n\t// Output:\n\t// hello\n}\n"
+	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	exs, _, text := examples(t, file)
+	want := "// T says hello.\ntype T struct{}\n\nfunc (T) Hello() { fmt.Println(\"hello\") }\n\nfunc ExampleT_Hello() {\n\tT{}.Hello()\n}\n"
+	if got := wholeFile(t, file, text, exs); got != want {
+		t.Errorf("wholeFile:\n%s\nwant:\n%s", got, want)
+	}
+
+	// One example and nothing else isn't a whole-file example.
+	only := "package p_test\n\nfunc ExampleHi() {\n\t// Output:\n}\n"
+	if err := os.WriteFile(file, []byte(only), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	exs, _, text = examples(t, file)
+	if got := wholeFile(t, file, text, exs); got != "" {
+		t.Errorf("wholeFile of a lone example: %q, want \"\"", got)
 	}
 }

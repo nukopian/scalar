@@ -287,7 +287,10 @@ var goName = regexp.MustCompile(`\b[A-Za-z]\w*\.[A-Z]\w*\b`)
 // body is the source of an example's body, as written (comments included),
 // without its braces, its "// Output:" block or a level of indentation.
 func body(fset *token.FileSet, src []byte, ex *doc.Example) string {
-	block := ex.Code.(*ast.BlockStmt)
+	block, ok := ex.Code.(*ast.BlockStmt)
+	if !ok { // a whole-file example's code is its file: see wholeFile
+		return ""
+	}
 	text := string(src[fset.Position(block.Lbrace).Offset+1 : fset.Position(block.Rbrace).Offset])
 	if i := strings.Index(text, "\t// Output:"); i >= 0 {
 		text = text[:i]
@@ -358,8 +361,13 @@ func CheckRecipes(t *testing.T, path string, files ...string) {
 	shown := map[string]string{}
 	for _, file := range files {
 		exs, fset, src := examples(t, file)
+		whole := wholeFile(t, file, src, exs)
 		for _, ex := range exs {
-			shown[exampleFunc(ex)] = recipeBlock(body(fset, src, ex), ex)
+			code := whole
+			if code == "" {
+				code = body(fset, src, ex)
+			}
+			shown[exampleFunc(ex)] = recipeBlock(code, ex)
 		}
 	}
 	text, err := os.ReadFile(path)
@@ -380,6 +388,59 @@ func CheckRecipes(t *testing.T, path string, files ...string) {
 	if err := os.WriteFile(path, []byte(updated), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// wholeFile is a whole-file example's code, as pkg.go.dev shows it: the
+// file's declarations after its imports, the example's "// Output:" left
+// out. A file is a whole-file example when it has one example and other
+// declarations, such as a type with the methods the example calls; for
+// any other file, it's "".
+func wholeFile(t *testing.T, file string, src []byte, exs []*doc.Example) string {
+	t.Helper()
+	if len(exs) != 1 {
+		return ""
+	}
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, file, src, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, others := -1, 0
+	for _, d := range f.Decls {
+		if g, ok := d.(*ast.GenDecl); ok && g.Tok == token.IMPORT {
+			continue
+		}
+		if start < 0 {
+			start = fset.Position(d.Pos()).Offset
+			if doc := declDoc(d); doc != nil {
+				start = fset.Position(doc.Pos()).Offset
+			}
+		}
+		if fn, ok := d.(*ast.FuncDecl); !ok || !strings.HasPrefix(fn.Name.Name, "Example") {
+			others++
+		}
+	}
+	if others == 0 {
+		return ""
+	}
+	text := string(src[start:])
+	if i := strings.Index(text, "\t// Output:"); i >= 0 {
+		if j := strings.Index(text[i:], "\n}"); j >= 0 {
+			text = strings.TrimRight(text[:i], "\n\t ") + text[i+j:]
+		}
+	}
+	return strings.TrimSpace(text) + "\n"
+}
+
+// declDoc is a declaration's doc comment, if it has one.
+func declDoc(d ast.Decl) *ast.CommentGroup {
+	switch d := d.(type) {
+	case *ast.FuncDecl:
+		return d.Doc
+	case *ast.GenDecl:
+		return d.Doc
+	}
+	return nil
 }
 
 // recipes is doc with each recipe's blocks as shown says, and the problems
