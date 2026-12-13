@@ -25,7 +25,7 @@ record, its line in the CHANGELOG ("(roadmap 2026-0003)") and any branch
 for it. A `TODO.md` task with a record takes an id from the same
 sequence, though it never appears here. Items numbered 1 to 5 before
 2026-11-09 kept their numbers as serials, so "roadmap 3" in older
-commits is 2026-0003. Last id: 2026-0011.
+commits is 2026-0003. Last id: 2026-0012.
 
 Each item has a size too, a guess at how much work it is, as a T-shirt
 size and its story points: XS 1, S 2, M 3 and L 5. Sizes compare items
@@ -60,4 +60,13 @@ An idea is a heading with its id, an **Added:** date, a **Size:**
 line, and a line or two on what and why. Each wash-up prunes them: each
 is kept, promoted to Later or Next with its id, or dropped.
 
-Nothing yet.
+### 2026-0012. A tested tour, as grammar's
+
+**Added:** 2026-12-13
+
+**Size:** L (5)
+
+grammar is replacing its how-to, examples and phrasebook with one guide
+whose every recipe runs in CI (grammar 2026-0033). Once it has landed
+and proved itself, scalar's how-to and examples could follow, sharing
+the `docref` checks it adds.
