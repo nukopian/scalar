@@ -25,8 +25,10 @@ import (
 	"go/ast"
 	"go/doc"
 	"go/doc/comment"
+	"go/importer"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -441,26 +443,17 @@ func exampleFunc(ex *doc.Example) string {
 // package that no example in files calls, unless it's in notYet; and for
 // every name in notYet that one does call, or that isn't in the API, so
 // that the list only shrinks. Names are spelled as in examples
-// ("Grammar_FindAll"). A method is counted as called wherever an example
-// calls a method of its name, on whatever: the check reads the examples'
-// source, without their types.
+// ("Grammar_FindAll"). The examples are type-checked, so a method counts
+// only when it's called on its own type: Grammar.Name, say, and not
+// WordList.Name.
 func CheckCalled(t *testing.T, notYet []string, files ...string) {
 	t.Helper()
 	apiNames := api(t)
+	pkg := packageName(t)
 	called := map[string]bool{}
-	for _, file := range files {
-		exs, _, _ := examples(t, file)
-		for _, ex := range exs {
-			ast.Inspect(ex.Code, func(n ast.Node) bool {
-				if sel, ok := n.(*ast.SelectorExpr); ok {
-					for name := range apiNames {
-						if name == sel.Sel.Name || strings.HasSuffix(name, "_"+sel.Sel.Name) {
-							called[name] = true
-						}
-					}
-				}
-				return true
-			})
+	for name := range calls(t, files) {
+		if path, name, ok := strings.Cut(name, "."); ok && path == pkg {
+			called[name] = true
 		}
 	}
 	waiting := map[string]bool{}
@@ -483,4 +476,70 @@ func CheckCalled(t *testing.T, notYet []string, files ...string) {
 	for _, name := range missing {
 		t.Errorf("%s isn't called in any example in %s", strings.Replace(name, "_", ".", 1), strings.Join(files, ", "))
 	}
+}
+
+// calls is the functions and methods the examples in files call, as
+// "pkg.Func" or "pkg.Type_Method", found by type-checking the files.
+// Errors from other test files the examples don't see are ignored: an
+// example that uses one is still checked as far as it can be.
+func calls(t *testing.T, files []string) map[string]bool {
+	t.Helper()
+	fset := token.NewFileSet()
+	var parsed []*ast.File
+	for _, file := range files {
+		f, err := parser.ParseFile(fset, file, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed = append(parsed, f)
+	}
+	info := &types.Info{Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}}
+	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil), Error: func(error) {}}
+	conf.Check(parsed[0].Name.Name, fset, parsed, info)
+	out := map[string]bool{}
+	for _, f := range parsed {
+		ast.Inspect(f, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			fn, ok := info.Uses[sel.Sel].(*types.Func)
+			if !ok || fn.Pkg() == nil {
+				return true
+			}
+			name := fn.Name()
+			if recv := fn.Signature().Recv(); recv != nil {
+				typ := recv.Type()
+				if ptr, ok := typ.(*types.Pointer); ok {
+					typ = ptr.Elem()
+				}
+				named, ok := typ.(*types.Named)
+				if !ok {
+					return true // an interface's method
+				}
+				name = named.Obj().Name() + "_" + name
+			}
+			out[fn.Pkg().Name()+"."+name] = true
+			return true
+		})
+	}
+	return out
+}
+
+// packageName is the name of the package in the current directory.
+func packageName(t *testing.T) string {
+	t.Helper()
+	paths, _ := filepath.Glob("*.go")
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.PackageClauseOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f.Name.Name
+	}
+	t.Fatal("no Go files in the package directory")
+	return ""
 }
