@@ -104,3 +104,28 @@ func TestCallsErrorTypes(t *testing.T) {
 		t.Errorf("calls counts strings.Builder's String, which isn't an error's Error: %v", got)
 	}
 }
+
+func TestProgram(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "example_prog_test.go")
+	src := "package p_test\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n\n\t\"example.com/p\"\n)\n\n" +
+		"// shared is used by one example, unused by another.\nconst shared = \"hi\"\n\n" +
+		"// T says hello.\ntype T struct{}\n\nfunc (T) Hello() { fmt.Println(strings.ToUpper(shared)) }\n\n" +
+		"// Hello, from T.\nfunc ExampleT_Hello() {\n\tT{}.Hello()\n\tp.Do()\n\t// Output:\n\t// HI\n}\n\n" +
+		"func ExampleOther() {\n\tfmt.Fprintln(os.Stdout, \"other\")\n\t// Output:\n\t// other\n}\n"
+	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	exs, _, text := examples(t, file)
+	want := map[string]string{
+		"ExampleT_Hello": "package main\n\nimport (\n\t\"fmt\"\n\t\"strings\"\n\n\t\"example.com/p\"\n)\n\n" +
+			"// shared is used by one example, unused by another.\nconst shared = \"hi\"\n\n" +
+			"// T says hello.\ntype T struct{}\n\nfunc (T) Hello() { fmt.Println(strings.ToUpper(shared)) }\n\n" +
+			"// Hello, from T.\nfunc main() {\n\tT{}.Hello()\n\tp.Do()\n}\n",
+		"ExampleOther": "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n)\n\nfunc main() {\n\tfmt.Fprintln(os.Stdout, \"other\")\n}\n",
+	}
+	for _, ex := range exs {
+		if got := program(t, file, text, ex); got != want[exampleFunc(ex)] {
+			t.Errorf("program(%s):\n%s\nwant:\n%s", exampleFunc(ex), got, want[exampleFunc(ex)])
+		}
+	}
+}

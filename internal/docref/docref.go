@@ -25,11 +25,13 @@ import (
 	"go/ast"
 	"go/doc"
 	"go/doc/comment"
+	"go/format"
 	"go/importer"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -348,10 +350,19 @@ func packageArg(t *testing.T) string {
 // before a ``` block shows only the output, as a guide does when it
 // shows where it's going before how. The marker may also name a constant
 // or variable declared in files, such as one several examples share, to
-// show its declaration; a declaration needn't be shown.
+// show its declaration; a declaration needn't be shown. After an
+// example's blocks comes its whole program, folded away in a <details>
+// block, ready to save as main.go and run, so a reader never has to work
+// out the imports or find a declaration the example shares.
 var (
-	recipeCode   = regexp.MustCompile("(?s)<!-- recipe: (\\w+) -->\n(```go\n.*?```\n(?:\n```\n.*?```\n)?)")
+	recipeCode   = regexp.MustCompile("(?s)<!-- recipe: (\\w+) -->\n(```go\n.*?```\n(?:\n```\n.*?```\n)?(?:\n" + regexp.QuoteMeta(programOpen) + "```go\n.*?```\n" + regexp.QuoteMeta(programClose) + ")?)")
 	recipeOutput = regexp.MustCompile("(?s)<!-- recipe output: (\\w+) -->\n(```\n.*?```\n)")
+)
+
+// programOpen and programClose fold an example's whole program away.
+const (
+	programOpen  = "<details>\n<summary>The whole program</summary>\n\n"
+	programClose = "\n</details>\n"
 )
 
 // CheckRecipes fails t if a recipe in the Markdown file at path isn't
@@ -372,7 +383,8 @@ func CheckRecipes(t *testing.T, path string, files ...string) {
 			if code == "" {
 				code = body(fset, src, ex)
 			}
-			shown[exampleFunc(ex)] = recipeBlock(code, ex)
+			shown[exampleFunc(ex)] = recipeBlock(code, ex) + "\n" + programOpen +
+				"```go\n" + program(t, file, src, ex) + "```\n" + programClose
 		}
 	}
 	text, err := os.ReadFile(path)
@@ -493,6 +505,7 @@ func recipes(doc string, shown, decls map[string]string) (string, []string) {
 	}
 	replace(recipeCode, func(want string) string { return want })
 	replace(recipeOutput, func(want string) string {
+		want, _, _ = strings.Cut(want, "\n"+programOpen)
 		_, out, ok := strings.Cut(want, "```\n\n")
 		if !ok {
 			return "```\n```\n"
@@ -520,6 +533,167 @@ func recipeBlock(code string, ex *doc.Example) string {
 		block += "\n```\n" + out + "\n```\n"
 	}
 	return block
+}
+
+// program is an example as a whole program, as a reader would save it
+// in main.go: package main; the imports its code uses, the standard
+// library's first; the declarations of its file that it uses, such as a
+// constant several examples share, or a type and its methods; and the
+// example's body as main, with the example's doc comment.
+func program(t *testing.T, file string, src []byte, ex *doc.Example) string {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, file, src, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fn *ast.FuncDecl
+	named := map[string]ast.Decl{}          // the file's other declarations, by name
+	methods := map[string][]*ast.FuncDecl{} // methods, by their receiver's type
+	for _, d := range f.Decls {
+		switch d := d.(type) {
+		case *ast.FuncDecl:
+			switch {
+			case d.Name.Name == exampleFunc(ex):
+				fn = d
+			case d.Recv != nil:
+				recv := d.Recv.List[0].Type
+				if star, ok := recv.(*ast.StarExpr); ok {
+					recv = star.X
+				}
+				if id, ok := recv.(*ast.Ident); ok {
+					methods[id.Name] = append(methods[id.Name], d)
+				}
+			case !strings.HasPrefix(d.Name.Name, "Example"):
+				named[d.Name.Name] = d
+			}
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				switch spec := spec.(type) {
+				case *ast.TypeSpec:
+					named[spec.Name.Name] = d
+				case *ast.ValueSpec:
+					for _, name := range spec.Names {
+						named[name.Name] = d
+					}
+				}
+			}
+		}
+	}
+	if fn == nil {
+		t.Fatalf("%s: no function %s", file, exampleFunc(ex))
+	}
+
+	// What the example uses, and what that uses in turn.
+	imports := map[string]string{} // name → path
+	for _, spec := range f.Imports {
+		path := strings.Trim(spec.Path.Value, `"`)
+		name := path[strings.LastIndex(path, "/")+1:]
+		if spec.Name != nil {
+			name = spec.Name.Name
+		}
+		imports[name] = path
+	}
+	used, need := map[string]bool{}, map[ast.Decl]bool{}
+	var visit func(ast.Node)
+	visit = func(n ast.Node) {
+		ast.Inspect(n, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.SelectorExpr:
+				if id, ok := n.X.(*ast.Ident); ok && imports[id.Name] != "" {
+					used[imports[id.Name]] = true
+				}
+			case *ast.Ident:
+				if d, ok := named[n.Name]; ok && !need[d] {
+					need[d] = true
+					visit(d)
+					for _, m := range methods[n.Name] {
+						need[m] = true
+						visit(m)
+					}
+				}
+			}
+			return true
+		})
+	}
+	visit(fn.Body)
+
+	var std, others []string
+	for path := range used {
+		if first, _, _ := strings.Cut(path, "/"); strings.Contains(first, ".") {
+			others = append(others, path)
+		} else {
+			std = append(std, path)
+		}
+	}
+	slices.Sort(std)
+	slices.Sort(others)
+	var b strings.Builder
+	b.WriteString("package main\n\nimport (\n")
+	for _, path := range std {
+		fmt.Fprintf(&b, "\t%q\n", path)
+	}
+	if len(std) > 0 && len(others) > 0 {
+		b.WriteString("\n")
+	}
+	for _, path := range others {
+		fmt.Fprintf(&b, "\t%q\n", path)
+	}
+	b.WriteString(")\n\n")
+	source := func(n ast.Node, doc *ast.CommentGroup) string {
+		start := n.Pos()
+		if doc != nil {
+			start = doc.Pos()
+		}
+		return string(src[fset.Position(start).Offset:fset.Position(n.End()).Offset])
+	}
+	for _, d := range f.Decls { // in the file's order
+		if need[d] {
+			b.WriteString(source(d, declDoc(d)) + "\n\n")
+		}
+	}
+	if fn.Doc != nil {
+		b.WriteString(source(fn.Doc, nil) + "\n")
+	}
+	code := string(src[fset.Position(fn.Body.Lbrace).Offset+1 : fset.Position(fn.Body.Rbrace).Offset])
+	if i := strings.Index(code, "\t// Output:"); i >= 0 {
+		code = code[:i]
+	}
+	b.WriteString("func main() {\n" + strings.Trim(code, "\n") + "\n}\n")
+	out, err := format.Source([]byte(b.String()))
+	if err != nil {
+		t.Fatalf("%s: %s as a program: %v\n%s", file, exampleFunc(ex), err, b.String())
+	}
+	return string(out)
+}
+
+// CheckPrograms fails t if an example in files, as the whole program a
+// guide shows, doesn't build: it writes each program to a folder of its
+// own under testdata, which go test ignores, and vets them all at once.
+func CheckPrograms(t *testing.T, files ...string) {
+	t.Helper()
+	dir, err := os.MkdirTemp("testdata", "programs-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	args := []string{"vet"}
+	for _, file := range files {
+		exs, _, src := examples(t, file)
+		for _, ex := range exs {
+			pkg := filepath.Join(dir, strings.ToLower(exampleFunc(ex)))
+			if err := os.Mkdir(pkg, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(pkg, "main.go"), []byte(program(t, file, src, ex)), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			args = append(args, "./"+filepath.ToSlash(pkg))
+		}
+	}
+	if out, err := exec.Command("go", args...).CombinedOutput(); err != nil {
+		t.Errorf("the examples' whole programs don't build: %v\n%s", err, out)
+	}
 }
 
 // exampleFunc is the name of an example's function, such as ExampleTo_pay.
