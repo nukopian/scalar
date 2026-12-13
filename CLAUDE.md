@@ -141,8 +141,9 @@ them.
   best done.
 - Compile Markdown snippets to check them, using a temporary test file
   that you delete afterwards.
-- The PDFs (see the practice) are never committed here: module
-  downloads would carry them.
+- The PDFs (see the practice) are built by Iain by hand, never by Claude
+  unless he asks, and never committed here: module downloads would carry
+  them.
 
 Why: the documents are how people learn the package, its author included,
 and gaps found by reading them have led to real features.
