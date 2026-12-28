@@ -11,7 +11,20 @@ release's entry when `main` is moved to it and tagged
 
 ## Unreleased
 
-Nothing yet.
+- **`Quieted` gives a value with autovivification off, and leaves the
+  original as it was.** `Autovivify(false)` changes the data it's called
+  on, for everyone who holds it, which is a data race when goroutines share
+  it. `Quieted` copies what has autovivification on, and shares what has it
+  off already, so quieting something quiet costs next to nothing, however
+  big it is (roadmap 2026-0013;
+  [record](docs/changes/2026-0013-quieted.md)).
+- **Storing a value that has autovivification off, in an array or hash that
+  does, leaves the value alone.** It was set again, all the way down: a
+  write to data that may be shared, and slow for data built from the inside
+  out. The one difference you could see is that a part of it you'd turned
+  back on stays on.
+- `HV.Set` is quicker for a new key in a hash with autovivification off, as
+  it is in any other.
 
 ## v0.6.7 (2026-11-09)
 

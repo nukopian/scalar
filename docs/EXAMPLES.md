@@ -1064,6 +1064,28 @@ false false
 {"properties":{"mag":4.6,"place":"12 km SSW of Ridgecrest, CA","tsunami":0}}
 ```
 
+#### `SV.Quieted`
+
+Quieted returns s's value with autovivification off, all the way down, as Autovivify(false) sets it, and leaves s as it was.
+
+Quieted is for data that isn't yours to change: reading the result creates nothing, and the original still autovivifies.
+
+```go
+feature := scalar.Value(map[string]any{"properties": map[string]any{"mag": 4.6}})
+q := feature.Quieted()
+fmt.Println(q.At("properties.products.shakemap").Defined(), q.At("properties").Exists("products"))
+fmt.Println(feature.Autovivifies(), q.Autovivifies())
+
+// What's quiet already is shared, not copied.
+fmt.Println(q.Quieted().HV() == q.HV())
+```
+
+```
+false false
+true false
+true
+```
+
 #### `SV.Autovivifies`
 
 Autovivifies reports whether reading through s creates what's missing, as Autovivify sets for s itself.

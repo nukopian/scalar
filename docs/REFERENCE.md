@@ -1261,7 +1261,7 @@ f.At("properties.tsunami").Set(0)             // creates "tsunami", as a store d
 | `Exists`, `Delete` | create nothing on the way: false, or nothing deleted |
 | `All`, `Values`, `Keys`, `Each`, `Length` | read what's there, and create nothing |
 | a write: `Set`, `Push`, `Splice`, `Pop`, `Undef` and the rest | creates the levels it needs, as before |
-| a value stored later | takes the setting of the array or hash it goes into, all the way down |
+| a value stored later | takes the setting of the array or hash it goes into, all the way down, unless it's off already, when it's left alone |
 
 It's on by default, as in Perl. `Autovivify()` and `Autovivify(true)` turn
 it back on, as far down. With two settings, `Autovivify(self, deeply)`, the
@@ -1279,6 +1279,23 @@ default setting, as it gives an unlocked one; `Copy` is shallow, so a copied
 reference shares the hash or array and its setting. Reading JSON or YAML
 into a scalar with autovivification off is a store, so everything read in
 takes the setting.
+
+**Without changing the original:** `Quieted()` gives a value with
+autovivification off, all the way down, and leaves the one you have as it
+was. It's for data that isn't yours to change, as when a caller hands it to
+you, or that several goroutines read:
+
+```go
+q := feature.Quieted()
+q.At("properties.products.shakemap") // undef, and neither q nor feature is changed
+```
+
+It copies an array or hash that has autovivification on, as `Clone` does,
+unlocked. One that has it off, for its elements and everything below, is
+shared, so a big table with `Autovivify(false)` set once is never copied,
+and data built up in layers, each quieted as it's made, is copied once.
+Only the setting is looked at: a part you've since turned back on, below
+something that's off, stays on.
 
 With [`Lock`](#locking) as well, a structure is read-only and quiet: a
 missing key reads as undef, where a locked hash alone panics, and every

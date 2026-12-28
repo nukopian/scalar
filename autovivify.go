@@ -9,6 +9,9 @@ package scalar
 // levels it needs. Values stored later take the setting of the array or
 // hash they go into.
 //
+// It changes s, and everything s refers to, for everyone who holds it: for
+// data that isn't yours to change, use Quieted.
+//
 // With one setting, it's for s and everything below it. With two,
 // Autovivify(self, deeply), the first is for s itself, an undef s
 // dereferenced, and the second for everything below it. Autovivify() is
@@ -170,18 +173,140 @@ func adopt(s *SV, noViv, noVivDeep bool) {
 }
 
 // adoptValue gives what s refers to s's setting for below it, when that's
-// off, as Set does for a value stored in s.
+// off, as Set does for a value stored in s. An array or hash that has it off
+// already is left alone: setting it again would be a write to data that may
+// be shared, and a walk at each level of data built from the inside out.
 func (s *SV) adoptValue() {
 	if !s.noVivDeep {
 		return
 	}
-	var w vivWalk
 	switch v := s.v.(type) {
 	case *AV:
-		w.av(v, false, false)
+		if v != nil && !v.quiet() {
+			var w vivWalk
+			w.av(v, false, false)
+		}
 	case *HV:
-		w.hv(v, false, false)
+		if v != nil && !v.quiet() {
+			var w vivWalk
+			w.hv(v, false, false)
+		}
 	}
+}
+
+// quiet reports whether autovivification is off for a's elements and
+// everything below them.
+func (a *AV) quiet() bool { return a.noViv && a.noVivDeep }
+
+// quiet is AV.quiet for a hash.
+func (h *HV) quiet() bool { return h.noViv && h.noVivDeep }
+
+// Quieted returns s's value with autovivification off, all the way down, as
+// Autovivify(false) sets it, and leaves s as it was. An array or hash with
+// it on is copied, as Clone copies it. One with it off, for its elements and
+// everything below, is shared, not copied. So the result can be read by code
+// that mustn't change s, and quieting what's quiet already costs next to
+// nothing, however big it is.
+//
+// It only reads s, so several goroutines can quiet one value at once, as
+// long as none is changing it. As in a clone, what's copied is unlocked.
+func (s *SV) Quieted() *SV {
+	var q quieter
+	return q.sv(s)
+}
+
+// quieter copies what has autovivification on, and remembers what it has
+// copied, so that an array or hash that appears twice, or loops back, is
+// copied once. The first few are kept in an array, as vivWalk keeps them,
+// so that quieting something small makes no map.
+type quieter struct {
+	n     int
+	first [8]struct{ from, to any }
+	rest  map[any]any
+}
+
+func (q *quieter) copied(c any) (any, bool) {
+	for _, x := range q.first[:q.n] {
+		if x.from == c {
+			return x.to, true
+		}
+	}
+	to, ok := q.rest[c]
+	return to, ok
+}
+
+func (q *quieter) remember(c, to any) {
+	if q.n < len(q.first) {
+		q.first[q.n].from, q.first[q.n].to = c, to
+		q.n++
+		return
+	}
+	if q.rest == nil {
+		q.rest = map[any]any{}
+	}
+	q.rest[c] = to
+}
+
+func (q *quieter) sv(s *SV) *SV {
+	out := &SV{}
+	q.fill(out, s)
+	return out
+}
+
+// fill makes out, a new scalar, s with autovivification off.
+func (q *quieter) fill(out, s *SV) {
+	out.noViv, out.noVivDeep = true, true
+	if s == nil {
+		return
+	}
+	switch v := s.v.(type) {
+	case *AV:
+		out.v = q.av(v)
+	case *HV:
+		out.v = q.hv(v)
+	default: // a byte string is shared, as Clone shares it
+		out.v = v
+		s.copyDigits(out)
+	}
+}
+
+func (q *quieter) av(a *AV) *AV {
+	if a == nil || a.quiet() {
+		return a
+	}
+	if to, ok := q.copied(a); ok {
+		return to.(*AV)
+	}
+	out := &AV{items: make([]*SV, len(a.items)), noViv: true, noVivDeep: true}
+	q.remember(a, out)
+	block := make([]SV, len(a.items)) // in one allocation, as plainCopy's are
+	for i, s := range a.items {
+		if s != nil { // a hole stays a hole
+			q.fill(&block[i], s)
+			out.items[i] = &block[i]
+		}
+	}
+	return out
+}
+
+func (q *quieter) hv(h *HV) *HV {
+	if h == nil || h.quiet() {
+		return h
+	}
+	if to, ok := q.copied(h); ok {
+		return to.(*HV)
+	}
+	out := newHV(len(h.m))
+	out.noViv, out.noVivDeep = true, true
+	q.remember(h, out)
+	block := make([]SV, len(h.m))
+	i := 0
+	for k, s := range h.m {
+		q.fill(&block[i], s)
+		out.m[k] = &block[i]
+		i++
+	}
+	return out
 }
 
 // attach stores a, which AV made for an undef with autovivification off,

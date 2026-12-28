@@ -139,6 +139,26 @@ func TestSetFastPathSame(t *testing.T) {
 			}
 			return h.Dump() + strings.Join(slices.Sorted(slices.Values(h.KeysSlice())), ",")
 		},
+		"autovivification off": func() string {
+			// The setting goes to the new value, and below it, but not to
+			// what's off already with a part of it turned back on.
+			part := Hash("b", Value(Hash("c", 1))).Autovivify(false)
+			part.Get("b").Autovivify(true)
+			var out string
+			for _, set := range [][]bool{{false}, {false, true}, {true, false}} {
+				h := Hash().Autovivify(set...)
+				for i, v := range []any{1, nil, []int{1, 2}, map[string]any{"a": map[string]any{}}, Value(Array(Value(Hash()))), Value(part)} {
+					s := h.Set(fmt.Sprint("k", i), v)
+					out += fmt.Sprint(s == h.Get(fmt.Sprint("k", i)), s.Autovivifies(), s.AutovivifiesDeeply(), " ")
+				}
+				h.At("k1.x.y")
+				h.At("k3.a.x.y")
+				h.At("k5.b.x.y")
+				h.At("k9.x.y")
+				out += h.Get("k3").HV().Get("a").Dump() + mustJSON(t, h.Get("k1")) + mustJSON(t, h.Get("k5")) + fmt.Sprint(h.Exists("k9"), "\n")
+			}
+			return out
+		},
 		"existing key keeps its scalar": func() string {
 			h := Hash("mag", 4.6)
 			kept := h.Get("mag")

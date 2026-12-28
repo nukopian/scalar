@@ -737,6 +737,22 @@ func ExampleSV_Autovivify() {
 	// {"properties":{"mag":4.6,"place":"12 km SSW of Ridgecrest, CA","tsunami":0}}
 }
 
+// Quieted is for data that isn't yours to change: reading the result creates
+// nothing, and the original still autovivifies.
+func ExampleSV_Quieted() {
+	feature := scalar.Value(map[string]any{"properties": map[string]any{"mag": 4.6}})
+	q := feature.Quieted()
+	fmt.Println(q.At("properties.products.shakemap").Defined(), q.At("properties").Exists("products"))
+	fmt.Println(feature.Autovivifies(), q.Autovivifies())
+
+	// What's quiet already is shared, not copied.
+	fmt.Println(q.Quieted().HV() == q.HV())
+	// Output:
+	// false false
+	// true false
+	// true
+}
+
 // Autovivifies reports Autovivify's setting for the scalar itself; a Clone
 // has the default.
 func ExampleSV_Autovivifies() {

@@ -83,11 +83,10 @@ func appendPlain(items []*SV, vals []any) []*SV {
 // closure it vivifies through. As Set's general code does, it stores the
 // scalar before converting v, so a conversion that panics leaves the key
 // there, holding undef. It reports false, having done nothing, for a key h
-// already has, which must keep its scalar, for a locked or nil hash,
-// whose panics the general code gives, and for a hash with
-// autovivification off, whose setting the general code passes on.
+// already has, which must keep its scalar, and for a locked or nil hash,
+// whose panics the general code gives.
 func (h *HV) setNew(key string, v any) (*SV, bool) {
-	if !fastPaths || h == nil || h.locked || h.noViv || h.noVivDeep {
+	if !fastPaths || h == nil || h.locked {
 		return nil, false
 	}
 	if _, ok := h.m[key]; ok {
@@ -96,6 +95,7 @@ func (h *HV) setNew(key string, v any) (*SV, bool) {
 	s := &SV{}
 	h.store(key, s)
 	s.setValue(normalize(v))
+	s.adoptValue() // store has given s h's setting
 	return s, true
 }
 
