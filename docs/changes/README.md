@@ -79,6 +79,8 @@ What's known, Steps, Done when.
 
 Newest first.
 
+- [Autovivification off, without changing the original](2026-0013-quieted.md),
+  roadmap 2026-0013: in progress.
 - [Guide chapters: text, counting, output and speed](2026-0011-guide-chapters-text-counting-output-and-speed.md),
   roadmap 2026-0011: shipped in v0.6.7.
 - [Guide chapters: loose data in, typed Go out](2026-0010-guide-chapters-loose-data-in-typed-go-out.md),

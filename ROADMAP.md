@@ -25,7 +25,7 @@ record, its line in the CHANGELOG ("(roadmap 2026-0003)") and any branch
 for it. A `TODO.md` task with a record takes an id from the same
 sequence, though it never appears here. Items numbered 1 to 5 before
 2026-11-09 kept their numbers as serials, so "roadmap 3" in older
-commits is 2026-0003. Last id: 2026-0012.
+commits is 2026-0003. Last id: 2026-0013.
 
 Each item has a size too, a guess at how much work it is, as a T-shirt
 size and its story points: XS 1, S 2, M 3 and L 5. Sizes compare items
@@ -44,7 +44,15 @@ deleted, and the commit that drops it names its id.
 
 ## Now
 
-Nothing yet.
+### 2026-0013. Autovivification off, without changing the original
+
+**Size:** S (2)
+
+`Quieted` gives a value with autovivification off, all the way down, and
+leaves the original as it was: what has it on is copied, and what's off
+already is shared. grammar needs it, so that a match never writes to what
+an action returned (grammar 2026-0049). The
+[record](docs/changes/2026-0013-quieted.md) has the plan.
 
 ## Next
 
