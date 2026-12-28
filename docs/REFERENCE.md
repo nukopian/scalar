@@ -1295,7 +1295,9 @@ unlocked. One that has it off, for its elements and everything below, is
 shared, so a big table with `Autovivify(false)` set once is never copied,
 and data built up in layers, each quieted as it's made, is copied once.
 Only the setting is looked at: a part you've since turned back on, below
-something that's off, stays on.
+something that's off, stays on. If goroutines share a table that way, lock
+it too, with `table.Autovivify(false).Lock()`: listing an unlocked hash's
+keys keeps their order for next time, which is a write.
 
 With [`Lock`](#locking) as well, a structure is read-only and quiet: a
 missing key reads as undef, where a locked hash alone panics, and every

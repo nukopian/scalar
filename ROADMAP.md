@@ -44,15 +44,7 @@ deleted, and the commit that drops it names its id.
 
 ## Now
 
-### 2026-0013. Autovivification off, without changing the original
-
-**Size:** S (2)
-
-`Quieted` gives a value with autovivification off, all the way down, and
-leaves the original as it was: what has it on is copied, and what's off
-already is shared. grammar needs it, so that a match never writes to what
-an action returned (grammar 2026-0049). The
-[record](docs/changes/2026-0013-quieted.md) has the plan.
+Nothing yet.
 
 ## Next
 

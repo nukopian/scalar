@@ -209,7 +209,8 @@ func (h *HV) quiet() bool { return h.noViv && h.noVivDeep }
 // nothing, however big it is.
 //
 // It only reads s, so several goroutines can quiet one value at once, as
-// long as none is changing it. As in a clone, what's copied is unlocked.
+// long as none is changing it. What's shared needs a Lock as well before
+// goroutines read it. As in a clone, what's copied is unlocked.
 func (s *SV) Quieted() *SV {
 	var q quieter
 	return q.sv(s)
