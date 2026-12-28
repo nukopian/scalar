@@ -11,6 +11,12 @@ release's entry when `main` is moved to it and tagged
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.6.8 (2026-12-28)
+
+`Quieted`: autovivification off, without changing the original
+
 - **`Quieted` gives a value with autovivification off, and leaves the
   original as it was.** `Autovivify(false)` changes the data it's called
   on, for everyone who holds it, which is a data race when goroutines share
