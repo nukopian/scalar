@@ -9,6 +9,16 @@ Work collects under Unreleased on the `develop` branch, and becomes a
 release's entry when `main` is moved to it and tagged
 ([docs/MAINTAINING.md](docs/MAINTAINING.md) has the steps).
 
+**Moving to a newer version?** Each release from v0.6.8 ends with Upgrading:
+what in it can affect a program that uses scalar, and what to do. Read each
+one between your version and the new one. Its lines open with one of three
+things:
+
+- **Won't compile:** the Go is refused until you change it.
+- **Behaves differently:** it still compiles, so nothing tells you. These
+  need looking for.
+- **Slower:** the same result, for more work.
+
 ## Unreleased
 
 Nothing yet.
@@ -31,6 +41,13 @@ Nothing yet.
   back on stays on.
 - `HV.Set` is quicker for a new key in a hash with autovivification off, as
   it is in any other.
+
+### Upgrading
+
+- **Behaves differently:** a value with autovivification off, stored in an array
+  or hash that has it off too, keeps any part of it that you turned back on. To
+  turn it off all the way down, call `Autovivify(false)` on the value after
+  storing it.
 
 ## v0.6.7 (2026-11-09)
 

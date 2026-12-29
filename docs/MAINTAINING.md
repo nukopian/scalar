@@ -156,7 +156,10 @@ patch (v0.5.1 to v0.5.2). Claude asks before tagging.
 
    The first change after the release replaces `Nothing yet.` with its
    entry. `TestChangelogUnreleased` fails if Unreleased is blank, or
-   holds both. In each change record whose status is "shipped, unreleased", and its
+   holds both. The entry ends with `### Upgrading`, what a program that
+   uses scalar has to do, or `Nothing to do.`, and `TestChangelogUpgrading`
+   fails without it. Read each line as someone who has only the line, and
+   run what it says on the last release and this one. In each change record whose status is "shipped, unreleased", and its
    line in the records' README, put the version in its place, as in
    "shipped in v0.5.2"; the `grep` lists both, and nothing once they're
    done. Commit (`docs: changes for v0.5.2`), push, and wait for CI.

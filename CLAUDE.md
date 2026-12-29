@@ -161,5 +161,6 @@ and gaps found by reading them have led to real features.
   `develop`. job-meta is on ice: scalar's work no longer checks it,
   bumps it or hands it tasks.
 - **`TestChangelogUnreleased`** checks the CHANGELOG's Unreleased
-  section. [MAINTAINING.md](docs/MAINTAINING.md) has the release steps
+  section, and `TestChangelogUpgrading` that each release ends with
+  Upgrading, as the practice asks. [MAINTAINING.md](docs/MAINTAINING.md) has the release steps
   and the git and GitHub work done by hand.
