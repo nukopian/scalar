@@ -116,9 +116,9 @@ The documents: `README.md` (what scalar is, a synopsis, the rationale),
 `docs/PROCESS.md` (a pointer to Iain's essay on how scalar and grammar
 were made, the why behind these rules, which lives in claude-practice's
 `thoughts/`), with
-`CHANGELOG.md` (what each release changed), `ROADMAP.md` (what scalar
-means to do next, and why), `docs/changes/` (a record of each planned
-change: the plan, and what happened) and `docs/MAINTAINING.md`
+`CHANGELOG.md` (what each release changed), `docs/changes/`
+(`ROADMAP.md`, what scalar means to do next, and why, which `TestRoadmap`
+checks, and a record of each planned change: the plan, and what happened) and `docs/MAINTAINING.md`
 (branches, releases, and the git and GitHub work done by hand) beside
 them.
 

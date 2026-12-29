@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds PDFs of the documents with pandoc and Prince, using docs/print.css,
 # for reading offline. The PDFs are git-ignored: build them when you want
-# them. The CHANGELOG and the change records have none: they're read on
+# them. The CHANGELOG and the change records have none, but the roadmap
+# beside those does: they're read on
 # GitHub, or as Markdown.
 #
 #   scripts/readme-pdf.sh                      # every document, each PDF beside it
@@ -15,7 +16,7 @@ if [ $# -gt 2 ]; then
 fi
 
 # The second argument is written over, so a document named there by
-# mistake, as in "readme-pdf.sh ROADMAP.md docs/REFERENCE.md", would be
+# mistake, as in "readme-pdf.sh README.md docs/REFERENCE.md", would be
 # lost: only a .pdf is written.
 case ${2:-x.pdf} in
 *.pdf) ;;
@@ -34,6 +35,7 @@ trap 'rm -rf "${tmp:?}"' EXIT
 build() {
 	# By its full path, so that changes/x.md, given from docs/, is refused too.
 	case $(cd "$(dirname "$1")" && pwd)/$(basename "$1") in
+	"$root"/docs/changes/ROADMAP.md) ;;
 	*/CHANGELOG.md | */docs/changes/*)
 		echo "$0: $1: the CHANGELOG and change records have no PDF" >&2
 		exit 2
@@ -51,7 +53,7 @@ build() {
 }
 
 if [ $# -eq 0 ]; then
-	for doc in README.md ROADMAP.md docs/HOWTO.md docs/REFERENCE.md docs/EXAMPLES.md docs/PERL.md docs/MAINTAINING.md; do
+	for doc in README.md docs/changes/ROADMAP.md docs/HOWTO.md docs/REFERENCE.md docs/EXAMPLES.md docs/PERL.md docs/MAINTAINING.md; do
 		build "$root/$doc" "$root/${doc%.md}.pdf"
 	done
 else

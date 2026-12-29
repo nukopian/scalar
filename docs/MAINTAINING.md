@@ -26,28 +26,14 @@ The repositories sit side by side, with jdc-lab, which uses both:
   is on it. Visitors to GitHub see `main`, so its README and docs describe
   what `go get` installs.
 - There are no feature branches, for now: changes are made one at a time.
-- [ROADMAP.md](../ROADMAP.md) holds what scalar means to do: features
-  and outcomes, in Now, Next and Later, and Ideas, kept so they aren't
-  lost. It's public, on both branches, and in every release. Now holds
-  three items at most, so the roadmap stays a queue to pull from, not a
-  list pushing work; an item in Now has a plan written to be picked up
-  cold, in its change record; one leaves when it ships, in the commit
-  that adds it to the CHANGELOG, whose line ends "(roadmap 2026-0007)"
-  and links to the record. Every item has an id, its year and a serial,
-  such as 2026-0007, given when it's added (the roadmap's opening gives
-  the last one), kept as it moves between groups and never used again;
-  a heading such as `### 2026-0007. Title` holds it, as a Markdown
-  numbered list would renumber itself. An item that can't be done
-  before another says so in a **Depends on:** line. An idea is that
-  heading, the date it was added, its size, and a line or two, and is
-  added in a `docs:` commit whenever one comes up.
-- [docs/changes/](changes/README.md) holds a record of each planned
-  change: the plan as it was written, and what happened, with changes
-  from the plan, measurements, and what was tried and reverted. A
-  record is opened when work starts on a roadmap item or a `TODO.md`
-  task with steps, named for its id and the change, and finished in
-  the commit that ships or drops it; its README has the rules and the
-  template.
+- [ROADMAP.md](changes/ROADMAP.md) holds what scalar means to do, and
+  [docs/changes/](changes/README.md), where it is, a record of each planned
+  change: the plan as it was written, and what happened. Both are public, on
+  both branches, and in every release. The practice has the rules, for
+  [the roadmap](https://github.com/nukopian/claude-practice/blob/main/PRACTICE.md#the-roadmap)
+  and for
+  [change records](https://github.com/nukopian/claude-practice/blob/main/PRACTICE.md#change-records),
+  and they aren't repeated here. `TestRoadmap` checks what a test can.
 - `TODO.md`, when there is one, lists work planned for a later session:
   the concrete steps of a roadmap item being worked on, or tasks from
   other repositories' sessions. Its tasks come before the roadmap's
@@ -111,7 +97,7 @@ git log --format='%h %G? %s' -10
 ```
 
 Add what changed for users to `CHANGELOG.md` under Unreleased, in the same
-commit, and update [ROADMAP.md](../ROADMAP.md) if the change ships, starts
+commit, and update [ROADMAP.md](changes/ROADMAP.md) if the change ships, starts
 or drops a feature.
 
 ## Making a release
@@ -137,8 +123,8 @@ patch (v0.5.1 to v0.5.2). Claude asks before tagging.
    to a Claude Doc, and delete the file before going on. Check
    ROADMAP.md too: what shipped is out of it, and Now is what's really
    being worked on. Prune the Ideas: list them by id, and Iain
-   keeps, promotes or drops each. A promoted idea keeps its id; a
-   dropped one is deleted, and the commit message names its id.
+   keeps, promotes or drops each. A promoted idea keeps its id
+   and gains Serves and Priority lines; a dropped one is deleted, and the commit message names its id.
 
 2. **Turn Unreleased into the release** in [CHANGELOG.md](../CHANGELOG.md):
    rename the heading to the version and date, as in

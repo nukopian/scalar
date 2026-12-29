@@ -226,7 +226,7 @@ a worked example of every function and method, see the
   made, as a partnership with Claude in which judgement stayed with me.
 - [Changes](CHANGELOG.md): what each release changed, and what's waiting
   for the next.
-- [Roadmap](ROADMAP.md): what's planned, and why.
+- [Roadmap](docs/changes/ROADMAP.md): what's planned, and why.
 - [Maintaining](docs/MAINTAINING.md): branches, releases, and the git and
   GitHub work done by hand.
 

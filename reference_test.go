@@ -30,3 +30,7 @@ func TestEveryFeatureHasExample(t *testing.T) { docref.CheckExamples(t, referenc
 //
 //	go test -run TestReference -update
 func TestReference(t *testing.T) { docref.CheckDoc(t, "docs/EXAMPLES.md", referenceGroups) }
+
+// TestRoadmap: the roadmap keeps the practice's rules, and every change record
+// is listed.
+func TestRoadmap(t *testing.T) { docref.CheckRoadmap(t, "docs/changes") }

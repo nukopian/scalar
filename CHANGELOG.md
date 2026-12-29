@@ -21,7 +21,14 @@ things:
 
 ## Unreleased
 
-Nothing yet.
+- Docs: the roadmap is now
+  [docs/changes/ROADMAP.md](docs/changes/ROADMAP.md), beside the change records,
+  and its items go by priority, in High, Medium and Low lanes, rather than in
+  Next and Later. A test, `TestRoadmap`, holds it to the rules.
+
+### Upgrading
+
+Nothing to do.
 
 ## v0.6.8 (2026-12-28)
 
@@ -258,7 +265,7 @@ Documentation only: the roadmap numbers its items, and keeps ideas
 No change in behaviour or in the API: only the roadmap and the
 maintainers' guide.
 
-- Docs: the [roadmap](ROADMAP.md) numbers its items, and has a fourth
+- Docs: the [roadmap](docs/changes/ROADMAP.md) numbers its items, and has a fourth
   group, Ideas, after Later, for what might be done, or never, kept so
   it isn't lost. A number stays with its item as it moves between
   groups and is never used again, so an item can be named by number, in
@@ -296,7 +303,7 @@ No change in behaviour or in the API: only the docs and one doc comment.
   has a table of what a Go programmer might assume, starting with
   `scalar.Array(m1, m2)`, which is one list of two Go maps' keys and
   values, not an array of two hashes. `Array`'s doc comment says so too.
-- Docs: a [roadmap](ROADMAP.md) says what's planned, and why, and the
+- Docs: a [roadmap](docs/changes/ROADMAP.md) says what's planned, and why, and the
   README links to it. It starts empty.
 
 ## v0.5.7 (2026-10-25)
