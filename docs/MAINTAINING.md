@@ -185,15 +185,18 @@ patch (v0.5.1 to v0.5.2). Claude asks before tagging.
 
    ```
    v=v0.5.2
-   git switch main
-   git pull --ff-only
-   git merge --ff-only develop
-   git push origin main
-   git tag -s "$v" --cleanup=whitespace -F "$TMPDIR/tag-$v.txt"
-   git push origin "$v"
-   gh release create "$v" --verify-tag --title "$(git tag -l --format='%(contents:subject)' "$v")" --notes-file "$TMPDIR/notes-$v.txt"
+   git switch main &&
+   git pull --ff-only &&
+   git merge --ff-only develop &&
+   git push origin main &&
+   git tag -s "$v" --cleanup=whitespace -F "$TMPDIR/tag-$v.txt" &&
+   git push origin "$v" &&
+   gh release create "$v" --verify-tag --title "$(git tag -l --format='%(contents:subject)' "$v")" --notes-file "$TMPDIR/notes-$v.txt" &&
    git switch develop
    ```
+
+   The `&&`s stop it at the first command that fails, so a refused push makes
+   no tag. It leaves you on `main`: `git switch develop` goes back.
 
    `main` is pushed before the tag is made: pushed together, a tag goes
    up even when `main`'s protection refuses the branch, as grammar v0.5.6's
