@@ -95,6 +95,8 @@ func compileErr(pattern string, f flagSet) (*regexp2.Regexp, error) {
 	if re, ok := regexCache.load(key); ok {
 		return re, nil
 	}
+	pattern = strings.Clone(pattern) // it's kept: see cacheLimit
+	key.pattern = pattern
 	re, err := regexp2.Compile(pattern, opts)
 	if err != nil {
 		return nil, fmt.Errorf("bad regex %q: %v", pattern, err)

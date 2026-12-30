@@ -248,6 +248,7 @@ func compilePath(path string) []segment {
 	if segs, ok := pathCache.load(path); ok {
 		return segs
 	}
+	path = strings.Clone(path) // it's kept: see cacheLimit
 	p := &pathParser{src: path}
 	return pathCache.store(path, p.parse())
 }

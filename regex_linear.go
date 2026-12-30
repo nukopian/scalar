@@ -124,6 +124,8 @@ func linearFor(pattern string, f flagSet) *linearCompiled {
 	if c, ok := linearCache.load(key); ok {
 		return c
 	}
+	pattern = strings.Clone(pattern) // it's kept: see cacheLimit
+	key.pattern = pattern
 	l, reason := compileLinear(pattern, f)
 	return linearCache.store(key, &linearCompiled{l: l, reason: reason})
 }

@@ -10,6 +10,10 @@ import (
 // Patterns written in the program are few, and stay cached; patterns built
 // from data, such as one for each station name, would otherwise make a cache
 // grow for as long as the program runs.
+//
+// A string that's kept, as a key or in what's compiled from it, is copied
+// first (strings.Clone) once it's not found: it may be cut from a long text,
+// whose memory it shares, and keeping it would keep the whole text.
 const cacheLimit = 4096
 
 // boundedCache is a map safe for use by several goroutines that holds at

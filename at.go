@@ -210,6 +210,7 @@ func compileAt(path string) []AtStep {
 	if steps, ok := atCache.load(path); ok {
 		return steps
 	}
+	path = strings.Clone(path) // it's kept: see cacheLimit
 	steps, err := parseAt(path)
 	if err != nil {
 		panic(err.Error())

@@ -105,6 +105,7 @@ func cachedTemplate(src string) *Template {
 	if t, ok := templateCache.load(src); ok {
 		return t
 	}
+	src = strings.Clone(src) // it's kept: see cacheLimit
 	return templateCache.store(src, MustTemplate(src))
 }
 

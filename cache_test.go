@@ -2,8 +2,12 @@ package scalar
 
 import (
 	"fmt"
+	"runtime"
+	"strings"
 	"sync"
 	"testing"
+	"unsafe"
+	"weak"
 )
 
 func TestBoundedCache(t *testing.T) {
@@ -59,3 +63,48 @@ func TestCachesAreBounded(t *testing.T) {
 		}
 	}
 }
+
+// A path, pattern or template cut from a long text shares its memory, so a
+// cache that kept it as it came would keep the whole text. Each text here is
+// let go once what was cut from it has been used, and has to be freed.
+func TestCachesKeepNoText(t *testing.T) {
+	doc, err := FromJSON([]byte(`{"mag": 6.4, "place": {"name": "Ridgecrest"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	place := Value("Ridgecrest")
+	for _, c := range []struct {
+		name, cut string
+		use       func(string) bool
+	}{
+		{"At", "place.name", func(p string) bool { return doc.At(p).Str() == "Ridgecrest" }},
+		{"At, braces", "{place}{name}", func(p string) bool { return doc.At(p).Str() == "Ridgecrest" }},
+		{"Find", "$.place.name", func(p string) bool { return doc.Find(p).Length() == 1 }},
+		{"Find, a filter", "$[?(@.name == 'Ridgecrest')]", func(p string) bool { return doc.Find(p).Length() == 1 }},
+		{"Interpolate", "at $place{name}", func(p string) bool { return doc.Interpolate(p) == "at Ridgecrest" }},
+		{"M", "^Ridge(?<rest>.+)", func(p string) bool { return place.M(p).Length() > 0 }},
+		{"Linear", "^Ridge(?<rest>\\w+)", func(p string) bool { _, err := CompileWith(Linear, p); return err == nil }},
+		{"a pattern Linear can't run", "(R)idge(?!\\1)", func(p string) bool { _, err := CompileWith(Linear, p); return err != nil }},
+		{"search's pattern", "R.dge", func(p string) bool { re, ok := iRegexp(p, false); return ok && re.MatchString("Ridgecrest") }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			text := func() weak.Pointer[byte] {
+				b := []byte(c.cut + strings.Repeat(" ", 1<<16))
+				if !c.use(unsafe.String(&b[0], len(c.cut))) {
+					t.Fatalf("%q didn't do what it should", c.cut)
+				}
+				return weak.Make(&b[0])
+			}
+			for _, cache := range []interface{ clear() }{&atCache, &pathCache, &templateCache, &regexCache, &linearCache, &iRegexps} {
+				cache.clear()
+			}
+			w := text()
+			runtime.GC()
+			if w.Value() != nil {
+				t.Errorf("%q is cached with the text it was cut from", c.cut)
+			}
+		})
+	}
+}
+
+func (c *boundedCache[K, V]) clear() { c.m.Clear(); c.n.Store(0) }

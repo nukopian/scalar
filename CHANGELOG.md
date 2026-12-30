@@ -21,6 +21,12 @@ things:
 
 ## Unreleased
 
+- **A path, pattern or template cut from a long text no longer keeps the whole
+  text in memory.** `At`, `Find`, `Interpolate`, `M` and the other regex
+  functions keep what they've compiled, up to 4,096 of each, and kept the string
+  as it came, which shares the memory of the text it was cut from. They keep a
+  copy now. A thousand paths, each cut from a text of 100 KB of its own, held
+  107 MB, and now hold 0.2 MB.
 - Docs: the roadmap is now
   [docs/changes/ROADMAP.md](docs/changes/ROADMAP.md), beside the change records,
   and its items go by priority, in High, Medium and Low lanes, rather than in
