@@ -154,8 +154,23 @@ and gaps found by reading them have led to real features.
   show the plain Go version beside it and recommend it. scalar belongs at
   the edges, where the shape isn't known yet.
 - **Benchmarks:** reverted ideas and their numbers go in the reference.
-- **Wash-ups** re-run the Perl differential tests to show nothing else
-  changed.
+- **A wash-up comes before every release,** however small, with a record
+  and an independent review of its fixes, as the practice asks. Its size
+  follows the changes: for one fix, the record is a page. scalar's checks,
+  whose commands are in
+  [MAINTAINING.md](docs/MAINTAINING.md#checks-for-a-wash-up):
+  - the whole suite, with the Perl differential tests run and none skipped,
+    the race detector, staticcheck and govulncheck;
+  - the last release's own tests, run on the new code: one that has to
+    change is a change in behaviour, and needs a line in Upgrading;
+  - the benchmarks against the last release, with one added for anything
+    changed that none covers;
+  - every fuzz target for 60 seconds;
+  - a mistake planted in each fix, to show that its test notices.
+- **Dogfooding:** a release is rehearsed, before the tag, on grammar, whose
+  whole suite runs on the local scalar, and on jdc-lab, whose whole output is
+  compared. Another program that uses scalar is rehearsed too, and is never
+  named here.
 - **The other repositories** whose `TODO.md` this one hands tasks to,
   and checks at a release, are grammar's and jdc-lab's, both on
   `develop`. job-meta is on ice: scalar's work no longer checks it,

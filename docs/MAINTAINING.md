@@ -114,14 +114,103 @@ Add what changed for users to `CHANGELOG.md` under Unreleased, in the same
 commit, and update [ROADMAP.md](changes/ROADMAP.md) if the change ships, starts
 or drops a feature.
 
+## Checks for a wash-up
+
+A wash-up comes before every release, and the practice has
+[its rules](https://github.com/nukopian/claude-practice/blob/main/PRACTICE.md#how-changes-are-made):
+the audit, the record, and the review by a session that didn't write the
+fixes. The record takes the next id after the roadmap's `last-id`, from
+[the template](https://github.com/nukopian/claude-practice/blob/main/templates/wash-up.md).
+These are scalar's checks, whose results go in it. Judge each by its exit
+status.
+
+The suite with Perl, in a library that has the modules, and none of it
+skipped, which the second command lists; then the race detector and the
+linters, at the versions CI uses:
+
+```
+cd ~/Git/github.com/nukopian/scalar
+perlbrew exec --quiet --with perl-5.42.3@scalar go test ./...
+perlbrew exec --quiet --with perl-5.42.3@scalar go test -v -run Perl . | grep -E -- '--- SKIP|Perl not compared'
+go test -race -short ./...
+go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+```
+
+The last release's own tests, on the new code, in a scratch clone. A test
+that fails has found a change in behaviour: it's a fault, or it needs a line
+in Upgrading.
+
+```
+cd ~/Git/github.com/nukopian/scalar
+last=$(git describe --tags --abbrev=0 main)
+d=$(mktemp -d)
+git clone -q --branch develop . "$d/tests" &&
+cd "$d/tests" &&
+git rm -q '*_test.go' &&
+git checkout -q "$last" -- '*_test.go' docs CHANGELOG.md README.md &&
+GOWORK=off perlbrew exec --quiet --with perl-5.42.3@scalar go test ./...
+```
+
+The benchmarks, the last release's and `develop`'s in turn, so that a busy
+moment falls on both. It takes about two minutes, on a machine doing nothing
+else. The same code against itself came out about 1 percent apart, overall, on
+2026-12-30, so less than that says nothing. They don't cover everything, so
+add one for what changed.
+
+```
+cd ~/Git/github.com/nukopian/scalar
+last=$(git describe --tags --abbrev=0 main)
+d=$(mktemp -d)
+git clone -q --branch develop . "$d/new"
+git clone -q --branch develop . "$d/old" && git -C "$d/old" checkout -q "$last"
+for v in old new; do (cd "$d/$v" && GOWORK=off go test -c -o "$d/$v.test" .); done
+for i in 1 2 3 4 5 6; do for v in old new; do "$d/$v.test" -test.run '^$' -test.bench . -test.benchmem -test.benchtime 0.1s >> "$d/$v.txt"; done; done
+go run golang.org/x/perf/cmd/benchstat@latest "$d/old.txt" "$d/new.txt"
+```
+
+Each fuzz target, for 60 seconds:
+
+```
+cd ~/Git/github.com/nukopian/scalar
+for f in FuzzReadJSON FuzzNumericPrefix FuzzFind FuzzFaithful FuzzLinear; do go test -run '^$' -fuzz "^$f\$" -fuzztime 60s . || break; done
+```
+
+Then the rehearsal, on the programs that use scalar. grammar's git-ignored
+`go.work` joins the local scalar, so its suite runs on `develop` as it is:
+
+```
+cd ~/Git/github.com/nukopian/grammar
+go list -m -f '{{.Dir}}' github.com/nukopian/scalar
+go test ./...
+```
+
+The first line it prints is the local scalar's folder; if it's in the module
+cache, the suite is testing the released one. For jdc-lab, a workspace of its
+own, outside both, does the same, and the lab compares its whole output:
+
+```
+d=$(mktemp -d)
+(cd "$d" && go work init ~/Git/github.com/nukopian/jdc-lab ~/Git/github.com/nukopian/scalar)
+cd ~/Git/github.com/nukopian/jdc-lab
+GOWORK=off go run ./cmd/pipeline run claude/before &&
+GOWORK="$d/go.work" go run ./cmd/pipeline run claude/after &&
+GOWORK=off go run ./cmd/pipeline compare claude/before claude/after
+GOWORK="$d/go.work" go test ./...
+```
+
+Nothing should move, unless Upgrading says it would. Read what was skipped as
+well: a comparison that didn't run isn't a pass.
+
 ## Making a release
 
 A release is a signed, annotated tag on `main`. Before v1, a breaking
 change bumps the minor version (v0.5.1 to v0.6.0) and anything else the
 patch (v0.5.1 to v0.5.2). Claude asks before tagging.
 
-1. **Check `develop`:** CI is green on its last commit, there's no
-   `TODO.md`, and the history has no secrets.
+1. **Check `develop`:** the wash-up is done and its record finished, with
+   [its checks](#checks-for-a-wash-up) and the rehearsal, CI is green on its
+   last commit, there's no `TODO.md`, and the history has no secrets.
 
    ```
    cd ~/Git/github.com/nukopian/scalar
@@ -134,7 +223,7 @@ patch (v0.5.1 to v0.5.2). Claude asks before tagging.
 
    If `TODO.md` is there, its tasks come first: do them, or move a
    feature word for word into ROADMAP.md, or a decision awaiting Iain
-   to a Claude Doc, and delete the file before going on. Check
+   to its item's change record, and delete the file before going on. Check
    ROADMAP.md too: what shipped is out of it, and Now is what's really
    being worked on. Prune the Ideas: list them by id, and Iain
    keeps, promotes or drops each. A promoted idea keeps its id
