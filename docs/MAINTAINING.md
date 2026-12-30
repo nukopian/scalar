@@ -188,11 +188,16 @@ patch (v0.5.1 to v0.5.2). Claude asks before tagging.
    git switch main
    git pull --ff-only
    git merge --ff-only develop
+   git push origin main
    git tag -s "$v" --cleanup=whitespace -F "$TMPDIR/tag-$v.txt"
-   git push origin main "$v"
+   git push origin "$v"
    gh release create "$v" --verify-tag --title "$(git tag -l --format='%(contents:subject)' "$v")" --notes-file "$TMPDIR/notes-$v.txt"
    git switch develop
    ```
+
+   `main` is pushed before the tag is made: pushed together, a tag goes
+   up even when `main`'s protection refuses the branch, as grammar v0.5.6's
+   first try's did, and has to be deleted before anyone fetches it.
 
    `--cleanup=whitespace` keeps the message's `### Upgrading`. Without it, git
    takes a line that starts with `#` for a comment and drops it, as it did from
