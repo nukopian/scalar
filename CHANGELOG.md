@@ -21,6 +21,12 @@ things:
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.6.9 (2026-12-30)
+
+The caches no longer keep the texts that paths and patterns were cut from
+
 - **A path, pattern or template cut from a long text no longer keeps the whole
   text in memory.** `At`, `Find`, `Interpolate`, `M` and the other regex
   functions keep what they've compiled, up to 4,096 of each, and kept the string
