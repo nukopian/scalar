@@ -125,13 +125,23 @@ func roadmapFaults(roadmap, readme string, records []string) (faults []string) {
 				if !addedOn.MatchString(added) {
 					fault("%s, an idea, doesn't say when it was added", id)
 				}
-				if added < before {
-					fault("%s is after an idea added later", id)
-				}
-				before = added
+				// An idea needn't have a priority. Those that do come first.
+				at := "none " + added
 				if line("Priority") != "" {
-					fault("%s is an idea, so it has no priority yet", id)
+					p := priority.FindStringSubmatch(line("Priority"))
+					if p == nil {
+						fault("%s's priority is %q, and not as in L (9)", id, line("Priority"))
+						continue
+					}
+					if band := roadmapBands[(int(p[2][0]-'0')-1)/3]; p[1] != band {
+						fault("%s's priority is %s, and %s is in band %s", id, p[0], p[2], band)
+					}
+					at = p[2] + id
 				}
+				if at < before {
+					fault("%s is out of order in Ideas, which goes by priority, and then has those without one, the newest last", id)
+				}
+				before = at
 				continue
 			}
 			for _, s := range strings.Split(line("Serves"), ",") {

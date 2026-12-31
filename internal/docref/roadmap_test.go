@@ -65,6 +65,14 @@ Nothing.
 
 ## Ideas
 
+### 2026-0007. Perhaps, and wanted more
+
+**Added:** 2026-12-03
+
+**Priority:** L (8)
+
+**Size:** M (3)
+
 ### 2026-0006. Perhaps
 
 **Added:** 2026-12-01
@@ -104,8 +112,10 @@ func TestRoadmapFaults(t *testing.T) {
 		{"2026-0004 and\n2026-0005", "2026-0006", "2026-0003 comes before 2026-0006"},
 		{"2026-0004 and\n2026-0005", "2026-0001", "2026-0001, which isn't here"},
 		{"(2026-0004-under-way.md)", "(2026-0004-gone.md)", "doesn't link to its change record"},
-		{"**Added:** 2026-12-02", "**Added:** 2026-11-02", "after an idea added later"},
-		{"**Added:** 2026-12-02", "**Priority:** H (1)", "no priority yet"},
+		{"**Added:** 2026-12-02", "**Added:** 2026-11-02", "2026-0009 is out of order in Ideas"},
+		{"**Added:** 2026-12-02", "**Added:** 2026-12-02\n\n**Priority:** L (9)", "2026-0009 is out of order in Ideas"},
+		{"**Priority:** L (8)", "**Priority:** M (8)", "8 is in band L"},
+		{"**Priority:** L (8)", "**Priority:** low", "not as in L (9)"},
 		{"**Added:** 2026-12-02", "", "doesn't say when it was added"},
 	} {
 		if !strings.Contains(goodRoadmap, tt.old) {
@@ -118,7 +128,7 @@ func TestRoadmapFaults(t *testing.T) {
 	}
 	one := goodRoadmap[strings.Index(goodRoadmap, "### 2026-0004"):strings.Index(goodRoadmap, "## High")]
 	crowd := one
-	for _, id := range []string{"2026-0001", "2026-0002", "2026-0007"} {
+	for _, id := range []string{"2026-0001", "2026-0002", "2026-0008"} {
 		crowd += strings.Replace(one, "2026-0004. ", id+". ", 1)
 	}
 	if f := strings.Join(roadmapFaults(strings.Replace(goodRoadmap, one, crowd, 1), readme, records), "\n"); !strings.Contains(f, "Now has 4 items") {
