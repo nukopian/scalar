@@ -225,7 +225,8 @@ patch (v0.5.1 to v0.5.2). Claude asks before tagging.
    feature word for word into ROADMAP.md, or a decision awaiting Iain
    to its item's change record, and delete the file before going on. Check
    ROADMAP.md too: what shipped is out of it, and Now is what's really
-   being worked on. Prune the Ideas: list them by id, and Iain
+   being worked on. Prune the Ideas: keep those with a
+   priority, list the rest by id, and Iain
    keeps, promotes or drops each. A promoted idea keeps its id
    and gains Serves and Priority lines; a dropped one is deleted, and the commit message names its id.
 
